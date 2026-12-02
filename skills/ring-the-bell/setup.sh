@@ -1,0 +1,73 @@
+#!/bin/bash
+# Set up the emergency bell: choose which features are on, and install only what they need.
+# Run again any time to change your choices. Answers are saved to ~/.claude/bells/config.
+#
+# Non-interactive: BELL_NAME=Ana BELL_PAGE=on BELL_ALERT=on BELL_CHIME=on BELL_VOICE=on BELL_NATURAL_VOICE=on bash setup.sh --yes
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+config_dir="$HOME/.claude/bells"
+config="$config_dir/config"
+mkdir -p "$config_dir"
+
+# Defaults: values given on the command line, else the saved answers, else on.
+given=$(declare -p BELL_NAME BELL_PAGE BELL_ALERT BELL_CHIME BELL_VOICE BELL_NATURAL_VOICE 2>/dev/null || true)
+[ -f "$config" ] && . "$config"
+eval "$given"
+: "${BELL_NAME:=}" "${BELL_PAGE:=on}" "${BELL_ALERT:=on}" "${BELL_CHIME:=on}" "${BELL_VOICE:=on}" "${BELL_NATURAL_VOICE:=on}"
+
+ask_flag() {  # ask_flag VAR "question"
+  local var=$1 current=${!1} answer
+  read -r -p "$2 [$current]: " answer
+  case "$(echo "${answer:-$current}" | tr '[:upper:]' '[:lower:]')" in
+    on|y|yes) printf -v "$var" on ;;
+    off|n|no) printf -v "$var" off ;;
+    *) echo "  please answer on or off"; ask_flag "$var" "$2" ;;
+  esac
+}
+
+if [ "${1:-}" != "--yes" ]; then
+  read -r -p "Your first name, spoken by the voice (\"<name>, I need you now\") [${BELL_NAME}]: " answer
+  BELL_NAME="${answer:-$BELL_NAME}"
+  ask_flag BELL_PAGE  "Bells page: a local web page (http://localhost:7341) listing every bell, with a button that jumps to the Ghostty session that rang it"
+  ask_flag BELL_ALERT "Alert: an on-screen box that stays until you click it, with a 'Go to session' button"
+  ask_flag BELL_CHIME "Chime: one loud chime, even if the Mac is muted"
+  ask_flag BELL_VOICE "Voice: says '<name>, I need you now' and the reason"
+  ask_flag BELL_NATURAL_VOICE "Natural voice: a human-sounding voice instead of the built-in macOS one (local, offline; ~120 MB download)"
+fi
+
+cat > "$config" <<CONF
+# Emergency bell settings. Change with: bash $here/setup.sh
+BELL_NAME="$BELL_NAME"
+BELL_PAGE=$BELL_PAGE
+BELL_ALERT=$BELL_ALERT
+BELL_CHIME=$BELL_CHIME
+BELL_VOICE=$BELL_VOICE
+BELL_NATURAL_VOICE=$BELL_NATURAL_VOICE
+CONF
+
+# Natural voice: the Kokoro model and its Python environment, only when the voice and the natural voice are on.
+voice_dir="$config_dir/voice"
+if [ "$BELL_VOICE" = on ] && [ "$BELL_NATURAL_VOICE" = on ]; then
+  if [ ! -x "$voice_dir/.venv/bin/python" ] || [ ! -f "$voice_dir/kokoro-v1.0.int8.onnx" ]; then
+    command -v uv >/dev/null || { echo "The natural voice needs uv (https://docs.astral.sh/uv/): brew install uv"; exit 1; }
+    echo "Installing the natural voice…"
+    uv venv -q --allow-existing --python 3.12 "$voice_dir/.venv"
+    uv pip install -q --python "$voice_dir/.venv/bin/python" kokoro-onnx soundfile
+    base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+    curl -sSLf -o "$voice_dir/kokoro-v1.0.int8.onnx" "$base/kokoro-v1.0.int8.onnx"
+    curl -sSLf -o "$voice_dir/voices-v1.0.bin" "$base/voices-v1.0.bin"
+  fi
+else
+  rm -rf "$voice_dir/.venv" "$voice_dir/kokoro-v1.0.int8.onnx" "$voice_dir/voices-v1.0.bin"
+fi
+
+# Page: started now and again by any bell; stopped when the page is off.
+if [ "$BELL_PAGE" = on ]; then
+  python3 "$here/bells.py" ensure
+else
+  lsof -tiTCP:7341 -sTCP:LISTEN | xargs kill 2>/dev/null || true
+fi
+
+echo "Bell set up: page=$BELL_PAGE alert=$BELL_ALERT chime=$BELL_CHIME voice=$BELL_VOICE natural_voice=$BELL_NATURAL_VOICE name=${BELL_NAME:-<none>}"
+[ "$BELL_PAGE" = on ] && echo "Bells page: http://localhost:7341"
+echo "Test it: bash $here/ring.sh \"This is a test.\""

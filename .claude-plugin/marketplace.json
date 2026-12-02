@@ -1,0 +1,11 @@
+{
+  "name": "ring-the-bell",
+  "owner": { "name": "nickohold", "url": "https://github.com/nickohold" },
+  "plugins": [
+    {
+      "name": "ring-the-bell",
+      "source": "./",
+      "description": "An emergency bell for Claude Code on macOS: chime, spoken reason, sticky alert, and a page that jumps back to the session."
+    }
+  ]
+}
