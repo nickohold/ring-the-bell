@@ -1,6 +1,6 @@
 {
   "name": "ring-the-bell",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "An emergency bell for Claude Code on macOS: when something you asked Claude to watch for happens, or something truly needs you now, it chimes, says why in a natural voice, shows an alert that stays until clicked, and lists the bell on a local page that jumps back to the Ghostty session.",
   "author": { "name": "nickohold", "url": "https://github.com/nickohold" },
   "homepage": "https://github.com/nickohold/ring-the-bell",
