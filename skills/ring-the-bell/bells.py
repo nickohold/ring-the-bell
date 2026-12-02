@@ -7,7 +7,7 @@
   bells.py ensure                                              start the page in the background if it is not running
   bells.py open                                                ensure, then open the page in the browser
 """
-import html
+import hashlib
 import json
 import re
 import socket
@@ -36,10 +36,26 @@ def log_bell(reason, cwd, terminal_id, session_title):
         f.write(json.dumps(bell) + "\n")
 
 
+def bell_id(bell):
+    """Stable id derived from the bell's content, so the log needs no id field."""
+    key = f'{bell["time"]}|{bell["reason"]}|{bell.get("terminal_id", "")}'
+    return hashlib.sha1(key.encode()).hexdigest()[:12]
+
+
 def read_bells():
+    """Newest first."""
     if not LOG.exists():
         return []
     return [json.loads(line) for line in LOG.read_text().splitlines() if line.strip()][::-1]
+
+
+def clear(bell_ids=None):
+    """Remove the given bells from the log, or every bell when no ids are given."""
+    if bell_ids is None:
+        LOG.write_text("")
+        return
+    kept = [b for b in read_bells()[::-1] if bell_id(b) not in bell_ids]
+    LOG.write_text("".join(json.dumps(b) + "\n" for b in kept))
 
 
 def focus(terminal_id):
@@ -51,48 +67,98 @@ def focus(terminal_id):
                           capture_output=True).returncode == 0
 
 
-def page():
-    rows = []
-    for b in read_bells():
-        when = datetime.fromisoformat(b["time"]).strftime("%a %d %b, %H:%M")
-        session = html.escape(b.get("session_title") or b["project"])
-        button = (f'<button onclick="go(this, \'{b["terminal_id"]}\')">Open session</button>'
-                  if b.get("terminal_id") else '<span class="none">terminal unknown</span>')
-        rows.append(f'<li><div class="reason">{html.escape(b["reason"])}</div>'
-                    f'<div class="meta">{when} · {html.escape(b["project"])} · {session}</div>{button}</li>')
-    body = "\n".join(rows) or '<p class="none">No bells yet.</p>'
-    return f"""<!doctype html><html><head><meta charset="utf-8"><title>Bells</title>
-<meta http-equiv="refresh" content="10">
+PAGE = """<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bells</title>
 <style>
- body{{font:15px -apple-system,system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;color:#1d1d1f;background:#fafafa}}
- h1{{font-size:22px}} ul{{list-style:none;padding:0}}
- li{{background:#fff;border:1px solid #e5e5e5;border-left:4px solid #d93025;border-radius:8px;padding:14px 16px;margin:10px 0;
-    display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center}}
- .reason{{font-weight:600;font-size:16px}} .meta{{color:#6e6e73;font-size:13px;grid-column:1}}
- button,.none{{grid-row:1/3;grid-column:2}} .none{{color:#6e6e73;font-size:13px}}
- button{{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid #d93025;background:#d93025;color:#fff;cursor:pointer}}
- @media (prefers-color-scheme:dark){{body{{background:#1c1c1e;color:#f5f5f7}} li{{background:#2c2c2e;border-color:#3a3a3c;border-left-color:#ff453a}}}}
-</style></head><body><h1>🔔 Bells</h1><ul>{body}</ul>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#18181b; --muted:#71717a; --line:#e7e5e4; --red:#dc2626; --red-soft:#fef2f2; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111113; --card:#1c1c1f; --ink:#f4f4f5; --muted:#a1a1aa; --line:#2a2a2e; --red:#f87171; --red-soft:#2a1515; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:56px 24px; }
+  header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:24px; }
+  h1 { font-size:24px; font-weight:650; letter-spacing:-0.02em; margin:0; }
+  .count { color:var(--muted); font-weight:400; margin-left:8px; font-size:15px; }
+  .link { background:none; border:0; color:var(--muted); font:inherit; font-size:13px; cursor:pointer; padding:4px 8px; border-radius:6px; }
+  .link:hover { color:var(--ink); background:var(--line); }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 14px 14px 18px;
+       display:grid; grid-template-columns:auto 1fr auto auto; gap:14px; align-items:center; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--red); box-shadow:0 0 0 4px var(--red-soft); }
+  .reason { font-weight:600; }
+  .meta { color:var(--muted); font-size:13px; margin-top:2px; }
+  .open { background:var(--ink); color:var(--bg); border:0; border-radius:8px; padding:7px 12px; font:inherit; font-size:13px; font-weight:550; cursor:pointer; white-space:nowrap; }
+  .open:hover { opacity:.85; } .open:disabled { opacity:.4; cursor:default; }
+  .x { width:28px; height:28px; border-radius:8px; border:0; background:none; color:var(--muted); font-size:18px; line-height:1; cursor:pointer; }
+  .x:hover { background:var(--line); color:var(--ink); }
+  .empty { text-align:center; color:var(--muted); padding:72px 0; }
+  .empty b { display:block; color:var(--ink); font-size:17px; margin-bottom:4px; }
+</style></head>
+<body><main>
+  <header><h1>Bells<span class="count" id="count"></span></h1><button class="link" id="clear-all" hidden>Clear all</button></header>
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden><b>All quiet</b>No bells right now.</div>
+</main>
 <script>
-async function go(btn, id) {{
-  const r = await fetch('/focus/' + id, {{method: 'POST'}});
-  if (!r.ok) {{ btn.textContent = 'Session closed'; btn.disabled = true; }}
-}}
+const list = document.getElementById('list');
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  return new Date(iso).toLocaleString([], {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+async function post(path) { return fetch(path, {method:'POST'}); }
+async function render() {
+  const bells = await (await fetch('/bells.json')).json();
+  document.getElementById('count').textContent = bells.length ? bells.length : '';
+  document.getElementById('clear-all').hidden = !bells.length;
+  document.getElementById('empty').hidden = !!bells.length;
+  list.replaceChildren(...bells.map(b => {
+    const li = el('li'); li.append(el('span', 'dot'));
+    const text = el('div'); text.append(el('div', 'reason', b.reason));
+    text.append(el('div', 'meta', [ago(b.time), b.project, b.session_title].filter(Boolean).join('  ·  ')));
+    li.append(text);
+    const open = el('button', 'open', b.terminal_id ? 'Open session' : 'No session');
+    open.disabled = !b.terminal_id;
+    open.onclick = async () => { if (!(await post('/focus/' + b.terminal_id)).ok) { open.textContent = 'Session closed'; open.disabled = true; } };
+    const x = el('button', 'x', '×'); x.title = 'Clear';
+    x.onclick = async () => { await post('/clear/' + b.id); render(); };
+    li.append(open, x);
+    return li;
+  }));
+}
+document.getElementById('clear-all').onclick = async () => { await post('/clear-all'); render(); };
+render(); setInterval(render, 5000);
 </script></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.reply(200, page())
+        if self.path == "/bells.json":
+            self.reply(200, json.dumps([{**b, "id": bell_id(b)} for b in read_bells()]), "application/json")
+        else:
+            self.reply(200, PAGE)
 
     def do_POST(self):
-        terminal_id = self.path.removeprefix("/focus/")
-        self.reply(200 if focus(terminal_id) else 410, "")
+        if self.path.startswith("/focus/"):
+            self.reply(200 if focus(self.path.removeprefix("/focus/")) else 410)
+        elif self.path.startswith("/clear/"):
+            clear({self.path.removeprefix("/clear/")})
+            self.reply(200)
+        elif self.path == "/clear-all":
+            clear()
+            self.reply(200)
+        else:
+            self.reply(404)
 
-    def reply(self, status, text):
+    def reply(self, status, text="", content_type="text/html; charset=utf-8"):
         data = text.encode()
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
