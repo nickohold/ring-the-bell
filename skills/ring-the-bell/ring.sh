@@ -12,11 +12,14 @@ BELL_NAME=""; BELL_PAGE=on; BELL_ALERT=on; BELL_CHIME=on; BELL_VOICE=on; BELL_NA
 # Which Ghostty terminal is this session in? (Used by the page and the alert to jump back.)
 # Ghostty exposes no id to the shell, so tag the session's tty with a unique title, look that
 # title up through Ghostty's AppleScript, then put the old title back. Empty outside Ghostty.
+# The walk to the terminal starts at the Claude Code process (CLAUDE_PID), not at this shell:
+# a bell rung from a detached background job has lost its parent chain to the session.
 terminal_id=""; session_title=""
-pid=$$; tty=""
+pid=${CLAUDE_PID:-$$}; tty=""
 while [ "$pid" -gt 1 ]; do
   tty=$(ps -o tty= -p "$pid" | tr -d ' ')
   [ -n "$tty" ] && [ "$tty" != "??" ] && break
+  tty=""
   pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
 done
 if [ "${TERM_PROGRAM:-}" = "ghostty" ] && [ -w "/dev/${tty:-none}" ]; then
