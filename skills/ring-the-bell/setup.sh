@@ -68,6 +68,18 @@ else
   lsof -tiTCP:7341 -sTCP:LISTEN | xargs kill 2>/dev/null || true
 fi
 
+# A fixed path to ring from, for scripts and other sessions: plugin updates move the plugin's
+# folder, so this runs the newest installed ring.sh, falling back to this copy.
+cat > "$config_dir/ring.sh" <<SHIM
+#!/bin/bash
+# Rings the emergency bell with the newest installed version. Usage: ring.sh "<reason>"
+latest=\$(ls -d "\$HOME"/.claude/plugins/cache/*/ring-the-bell/*/skills/ring-the-bell/ring.sh 2>/dev/null | sort -V | tail -1)
+[ -n "\$latest" ] || latest="$here/ring.sh"
+[ -f "\$latest" ] || { echo "ring-the-bell: plugin not found; reinstall it" >&2; exit 1; }
+exec bash "\$latest" "\$@"
+SHIM
+chmod +x "$config_dir/ring.sh"
+
 echo "Bell set up: page=$BELL_PAGE alert=$BELL_ALERT chime=$BELL_CHIME voice=$BELL_VOICE natural_voice=$BELL_NATURAL_VOICE name=${BELL_NAME:-<none>}"
 [ "$BELL_PAGE" = on ] && echo "Bells page: http://localhost:7341"
-echo "Test it: bash $here/ring.sh \"This is a test.\""
+echo "Ring it from anywhere: bash ~/.claude/bells/ring.sh \"This is a test.\""

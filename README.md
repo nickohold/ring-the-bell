@@ -36,6 +36,9 @@ Tell Claude what to watch, for example *"watch my inbox and ring the bell if Mic
 Claude decides when something deserves the bell; you can also say *"test the bell"* or
 *"show me the bells page"*.
 
+Scripts and other tools can ring it too: `bash ~/.claude/bells/ring.sh "<reason>"`. This path
+stays the same across plugin updates.
+
 ## Requirements
 
 - macOS.
