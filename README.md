@@ -8,7 +8,7 @@ Claude's normal notifications are easy to miss. This plugin gives Claude a way t
 
 When it rings:
 
-- 🔔 **Chime**: one loud chime, even if the Mac is muted (your volume is put back after).
+- 🔔 **Chime**: one chime, even if the Mac is muted, at the volume you choose (default 85%; your volume is put back after).
 - 🗣️ **Voice**: says *"Ana, I need you now. Michelle replied to the shipment email."*
   Claude writes the reason, 10 words or fewer, in terms of what you asked it to watch.
 - ✨ **Natural voice**: speaks with a human-sounding voice ([Kokoro](https://github.com/thewh1teagle/kokoro-onnx),

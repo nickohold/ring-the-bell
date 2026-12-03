@@ -6,7 +6,7 @@ set -u
 reason="${1:-Something needs you right now.}"
 here=$(cd "$(dirname "$0")" && pwd)
 
-BELL_NAME=""; BELL_PAGE=on; BELL_ALERT=on; BELL_CHIME=on; BELL_VOICE=on; BELL_NATURAL_VOICE=on; BELL_QUIET_HOURS="20:00-08:00"
+BELL_NAME=""; BELL_PAGE=on; BELL_ALERT=on; BELL_CHIME=on; BELL_VOICE=on; BELL_NATURAL_VOICE=on; BELL_QUIET_HOURS="20:00-08:00"; BELL_VOLUME=85
 [ -f "$HOME/.claude/bells/config" ] && . "$HOME/.claude/bells/config"
 
 # Which Ghostty terminal is this session in? (Used by the page and the alert to jump back.)
@@ -79,7 +79,7 @@ in_quiet_hours && exit 0
 
 prev_volume=$(osascript -e 'output volume of (get volume settings)')
 prev_muted=$(osascript -e 'output muted of (get volume settings)')
-osascript -e 'set volume output volume 85 without output muted'
+osascript -e "set volume output volume $BELL_VOLUME without output muted"
 
 line="${BELL_NAME:+$BELL_NAME, }I need you now. $reason"
 natural=off

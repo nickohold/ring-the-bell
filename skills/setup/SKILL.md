@@ -15,11 +15,12 @@ description: Set up the emergency bell or change which of its features are on (b
      - Natural voice: a human-sounding voice instead of the built-in one (local, offline; ~120 MB download). Only matters with Voice on.
    - **Quiet hours**: times when the bell makes no sound (it still shows on the page and as a silent
      alert). Default 20:00-08:00; the user can give other times (24-hour, may cross midnight) or none.
+   - **Volume**: how loud the chime and voice play, 0-100 (default 85).
    - **Name**, only if the voice is chosen and no name is saved: the first name the voice should say.
 3. Run, with each feature `on` or `off`:
 
 ```bash
-BELL_NAME="<name>" BELL_PAGE=<on|off> BELL_ALERT=<on|off> BELL_CHIME=<on|off> BELL_VOICE=<on|off> BELL_NATURAL_VOICE=<on|off> BELL_QUIET_HOURS="<HH:MM-HH:MM|off>" \
+BELL_NAME="<name>" BELL_PAGE=<on|off> BELL_ALERT=<on|off> BELL_CHIME=<on|off> BELL_VOICE=<on|off> BELL_NATURAL_VOICE=<on|off> BELL_QUIET_HOURS="<HH:MM-HH:MM|off>" BELL_VOLUME=<0-100> \
   bash "<this skill's base directory>/../ring-the-bell/setup.sh" --yes
 ```
 
