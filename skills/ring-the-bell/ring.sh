@@ -43,7 +43,8 @@ AS
   printf '\033]2;%s\007' "$session_title" > "/dev/$tty"
 fi
 
-bell_id=$(python3 "$here/bells.py" log "$reason" "$PWD" "$terminal_id" "$session_title")
+bell_id=$(python3 "$here/bells.py" log "$reason" "$PWD" "$terminal_id" "$session_title" "${CLAUDE_CODE_BRIDGE_SESSION_ID:-}")
+reachable=""; [ -n "$terminal_id" ] || [ -n "${CLAUDE_CODE_BRIDGE_SESSION_ID:-}" ] && reachable=yes
 [ "$BELL_PAGE" = on ] && python3 "$here/bells.py" ensure
 
 if [ "$BELL_ALERT" = on ]; then
@@ -63,8 +64,8 @@ end run
 AS
 )
     python3 "$3/bells.py" stop "$4"
-    [ "$choice" = "Go to session" ] && python3 "$3/bells.py" focus "$2"
-  ' _ "$reason" "$terminal_id" "$here" "$bell_id" >/dev/null 2>&1 & )
+    [ "$choice" = "Go to session" ] && python3 "$3/bells.py" go "$4"
+  ' _ "$reason" "$reachable" "$here" "$bell_id" >/dev/null 2>&1 & )
 fi
 
 # Quiet hours ("HH:MM-HH:MM", may cross midnight; empty = none): no chime and no voice.

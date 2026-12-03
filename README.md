@@ -15,7 +15,8 @@ When it rings:
   local and offline) instead of the built-in macOS voice.
 - 🚨 **Alert**: an on-screen box that stays until you click it, with a **Go to session** button.
 - 📋 **Page**: http://localhost:7341 lists every bell. **Open session** brings the exact
-  Ghostty terminal that rang it to the front. Clear bells one by one or all at once.
+  Ghostty terminal that rang it to the front, or opens the same live session in the Claude desktop app
+  (your choice; Claude desktop needs a session connected to claude.ai). Clear bells one by one or all at once.
 
 Each feature can be turned on or off.
 
