@@ -6,7 +6,7 @@ set -u
 reason="${1:-Something needs you right now.}"
 here=$(cd "$(dirname "$0")" && pwd)
 
-BELL_NAME=""; BELL_PAGE=on; BELL_ALERT=on; BELL_CHIME=on; BELL_VOICE=on; BELL_NATURAL_VOICE=on
+BELL_NAME=""; BELL_PAGE=on; BELL_ALERT=on; BELL_CHIME=on; BELL_VOICE=on; BELL_NATURAL_VOICE=on; BELL_QUIET_HOURS="20:00-08:00"
 [ -f "$HOME/.claude/bells/config" ] && . "$HOME/.claude/bells/config"
 
 # Which Ghostty terminal is this session in? (Used by the page and the alert to jump back.)
@@ -63,6 +63,17 @@ AS
     [ "$choice" = "Go to session" ] && python3 "$3/bells.py" focus "$2"
   ' _ "$reason" "$terminal_id" "$here" >/dev/null 2>&1 &
 fi
+
+# Quiet hours ("HH:MM-HH:MM", may cross midnight; empty = none): no chime and no voice.
+# The bell is still logged and the alert still appears, silently, for when the user is back.
+in_quiet_hours() {
+  [ -n "$BELL_QUIET_HOURS" ] || return 1
+  local start=${BELL_QUIET_HOURS%-*} end=${BELL_QUIET_HOURS#*-} now
+  start=${start/:/}; end=${end/:/}; now=$(date +%H%M)
+  if [ "$start" -le "$end" ]; then [ "$now" -ge "$start" ] && [ "$now" -lt "$end" ]
+  else [ "$now" -ge "$start" ] || [ "$now" -lt "$end" ]; fi
+}
+in_quiet_hours && exit 0
 
 [ "$BELL_CHIME" = on ] || [ "$BELL_VOICE" = on ] || exit 0
 

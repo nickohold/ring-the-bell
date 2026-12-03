@@ -19,6 +19,9 @@ When it rings:
 
 Each feature can be turned on or off.
 
+🌙 **Quiet hours** (default 8 pm to 8 am, or off): no chime or voice. The bell still goes on the page
+and the alert appears silently, so it is waiting for you in the morning.
+
 ## Install
 
 In Claude Code:
