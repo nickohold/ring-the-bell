@@ -34,7 +34,7 @@ if [ "${1:-}" != "--yes" ]; then
   ask_flag BELL_CHIME "Chime: one loud chime, even if the Mac is muted"
   ask_flag BELL_VOICE "Voice: says '<name>, I need you now' and the reason"
   ask_flag BELL_NATURAL_VOICE "Natural voice: a human-sounding voice instead of the built-in macOS one (local, offline; ~120 MB download)"
-  read -r -p "Go to session opens: ghostty, or claude-desktop (needs a session connected to claude.ai) [$BELL_GO_TO]: " answer
+  read -r -p "Go to session opens: ghostty, rex, or claude-desktop (needs a session connected to claude.ai) [$BELL_GO_TO]: " answer
   BELL_GO_TO="${answer:-$BELL_GO_TO}"
   read -r -p "Volume of the chime and voice, 0-100 [$BELL_VOLUME]: " answer
   BELL_VOLUME="${answer:-$BELL_VOLUME}"
@@ -51,7 +51,7 @@ if ! [[ "$BELL_VOLUME" =~ ^[0-9]+$ ]] || [ "$BELL_VOLUME" -gt 100 ]; then
   echo "Volume must be a whole number from 0 to 100; got: $BELL_VOLUME"; exit 1
 fi
 
-case "$BELL_GO_TO" in ghostty|claude-desktop) ;; *) echo "Go to session must be ghostty or claude-desktop; got: $BELL_GO_TO"; exit 1 ;; esac
+case "$BELL_GO_TO" in ghostty|rex|claude-desktop) ;; *) echo "Go to session must be ghostty, rex or claude-desktop; got: $BELL_GO_TO"; exit 1 ;; esac
 
 cat > "$config" <<CONF
 # Emergency bell settings. Change with: bash $here/setup.sh

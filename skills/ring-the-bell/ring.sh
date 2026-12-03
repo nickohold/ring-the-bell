@@ -43,8 +43,8 @@ AS
   printf '\033]2;%s\007' "$session_title" > "/dev/$tty"
 fi
 
-bell_id=$(python3 "$here/bells.py" log "$reason" "$PWD" "$terminal_id" "$session_title" "${CLAUDE_CODE_BRIDGE_SESSION_ID:-}")
-reachable=""; [ -n "$terminal_id" ] || [ -n "${CLAUDE_CODE_BRIDGE_SESSION_ID:-}" ] && reachable=yes
+bell_id=$(python3 "$here/bells.py" log "$reason" "$PWD" "$terminal_id" "$session_title" "${CLAUDE_CODE_BRIDGE_SESSION_ID:-}" "${REX_BLOCK:-}")
+reachable=""; [ -n "$terminal_id" ] || [ -n "${REX_BLOCK:-}" ] || [ -n "${CLAUDE_CODE_BRIDGE_SESSION_ID:-}" ] && reachable=yes
 [ "$BELL_PAGE" = on ] && python3 "$here/bells.py" ensure
 
 if [ "$BELL_ALERT" = on ]; then
