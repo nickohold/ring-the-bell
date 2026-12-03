@@ -112,137 +112,225 @@ PAGE = """<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bells</title>
 <style>
-  :root { --bg:#f6f6f4; --card:#fff; --ink:#18181b; --muted:#71717a; --line:#e7e5e4; --red:#dc2626; --red-soft:#fef2f2; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#111113; --card:#1c1c1f; --ink:#f4f4f5; --muted:#a1a1aa; --line:#2a2a2e; --red:#f87171; --red-soft:#2a1515; }
+  :root {
+    --bg:#16130f; --bg2:#1d1914; --card:#221d17; --ink:#f3ebdd; --soft:#b9ad99; --faint:#7d7263; --line:rgba(243,235,221,.08);
+    --brass:#d9a441; --brass-hi:#f1c76b; --brass-lo:rgba(217,164,65,.14); --ok:#8fbf7f; --err:#e0795f;
+    --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+    --sans: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
   }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  main { max-width:680px; margin:0 auto; padding:56px 24px; }
-  header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:24px; }
-  h1 { font-size:24px; font-weight:650; letter-spacing:-0.02em; margin:0; }
-  .count { color:var(--muted); font-weight:400; margin-left:8px; font-size:15px; }
-  .link { background:none; border:0; color:var(--muted); font:inherit; font-size:13px; cursor:pointer; padding:4px 8px; border-radius:6px; }
-  .link:hover { color:var(--ink); background:var(--line); }
-  ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
-  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 14px 14px 18px;
-       display:grid; grid-template-columns:auto 1fr auto auto; gap:14px; align-items:center; }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--red); box-shadow:0 0 0 4px var(--red-soft); }
-  .reason { font-weight:600; }
-  .meta { color:var(--muted); font-size:13px; margin-top:2px; }
-  .open { background:var(--ink); color:var(--bg); border:0; border-radius:8px; padding:7px 12px; font:inherit; font-size:13px; font-weight:550; cursor:pointer; white-space:nowrap; }
-  .open:hover { opacity:.85; } .open:disabled { opacity:.4; cursor:default; }
-  .x { width:28px; height:28px; border-radius:8px; border:0; background:none; color:var(--muted); font-size:18px; line-height:1; cursor:pointer; }
-  .x:hover { background:var(--line); color:var(--ink); }
-  .settings { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:6px 18px; margin-bottom:24px; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--line); }
-  .row:last-child { border-bottom:0; }
-  .row .label b { font-weight:550; display:block; } .row .label span { color:var(--muted); font-size:13px; }
-  .switch { position:relative; width:40px; height:24px; flex:none; }
-  .switch input { opacity:0; width:0; height:0; }
-  .switch i { position:absolute; inset:0; border-radius:12px; background:var(--line); cursor:pointer; transition:.15s; }
-  .switch i::after { content:""; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px rgba(0,0,0,.2); }
-  .switch input:checked + i { background:#16a34a; } .switch input:checked + i::after { transform:translateX(16px); }
-  .switch input:disabled + i { opacity:.4; cursor:default; }
-  .inline { display:flex; align-items:center; gap:8px; }
-  input[type=time], input[type=text] { font:inherit; font-size:13px; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
-  input[type=text] { width:120px; }
-  input[type=range] { width:160px; accent-color:#16a34a; }
-  .num { color:var(--muted); font-size:13px; width:34px; text-align:right; font-variant-numeric:tabular-nums; }
-  .status { color:var(--muted); font-size:13px; min-height:18px; margin:-14px 0 18px; text-align:right; }
-  .status.error { color:var(--red); }
-  .empty { text-align:center; color:var(--muted); padding:72px 0; }
-  .empty b { display:block; color:var(--ink); font-size:17px; margin-bottom:4px; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f5efe4; --bg2:#efe7d8; --card:#fbf7f0; --ink:#2a2118; --soft:#6f6252; --faint:#a39582; --line:rgba(42,33,24,.09);
+            --brass:#b07d1e; --brass-hi:#c8922c; --brass-lo:rgba(176,125,30,.12); }
+  }
+  * { box-sizing:border-box; }
+  html { background:var(--bg); }
+  body { margin:0; min-height:100vh; color:var(--ink); font:15px/1.5 var(--sans);
+    background: radial-gradient(1200px 500px at 50% -180px, var(--brass-lo), transparent 70%), var(--bg); }
+  body::before { /* paper grain */
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.05; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  main { position:relative; max-width:720px; margin:0 auto; padding:64px 28px 96px; }
+
+  header { display:flex; align-items:flex-end; gap:20px; margin-bottom:44px; padding-left:12px; }
+  .bell { width:58px; height:58px; color:var(--brass); flex:none; transform-origin:50% 8%; filter:drop-shadow(0 6px 18px var(--brass-lo)); }
+  .bell.swing { animation:swing 1.1s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes swing { 15%{transform:rotate(14deg)} 30%{transform:rotate(-12deg)} 45%{transform:rotate(8deg)} 60%{transform:rotate(-5deg)} 75%{transform:rotate(2deg)} 100%{transform:rotate(0)} }
+  .title { flex:1; }
+  h1 { font:600 44px/1 var(--serif); letter-spacing:-.02em; margin:0; }
+  .summary { color:var(--soft); margin-top:8px; font-size:14px; }
+  .summary b { color:var(--brass); font-weight:600; }
+  .tools { display:flex; gap:4px; }
+  .tool { background:none; border:1px solid transparent; color:var(--soft); font:500 13px var(--sans); padding:7px 12px; border-radius:999px; cursor:pointer; transition:.15s; }
+  .tool:hover { color:var(--ink); border-color:var(--line); background:var(--bg2); }
+
+  .day { font:600 11px var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin:34px 0 10px; display:flex; align-items:center; gap:12px; }
+  .day::after { content:""; flex:1; height:1px; background:var(--line); }
+  .bells { list-style:none; margin:0; padding:0; }
+  .item { position:relative; display:grid; grid-template-columns:84px 1fr auto; gap:18px; align-items:start;
+          padding:16px 14px 16px 0; border-radius:14px; transition:background .2s; }
+  .item:hover { background:var(--card); }
+  .item.new { animation:arrive .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes arrive { from { opacity:0; transform:translateY(8px); } }
+  .time { font:500 12px var(--mono); color:var(--faint); text-align:right; padding-top:5px; white-space:nowrap; }
+  .fresh .time { color:var(--brass); }
+  .fresh .time::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--brass); margin-right:7px; vertical-align:1px; box-shadow:0 0 0 3px var(--brass-lo); }
+  .reason { font:500 19px/1.35 var(--serif); letter-spacing:-.005em; overflow-wrap:anywhere; }
+  .meta { color:var(--faint); font-size:13px; margin-top:5px; display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .meta span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:280px; }
+  .actions { display:flex; gap:6px; align-items:center; padding-top:2px; }
+  .go { display:inline-flex; align-items:center; gap:6px; background:transparent; color:var(--brass); border:1px solid var(--brass-lo);
+        border-radius:999px; font:600 13px var(--sans); padding:6px 13px; cursor:pointer; transition:.18s; white-space:nowrap; }
+  .item:hover .go:not(:disabled) { background:var(--brass); border-color:var(--brass); color:#1b1408; }
+  .go:hover:not(:disabled) { background:var(--brass-hi) !important; transform:translateX(2px); }
+  .go:disabled { color:var(--faint); border-color:var(--line); cursor:default; }
+  .dismiss { opacity:.5; } .item:hover .dismiss { opacity:1; }
+  .dismiss { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; border:0; background:none; color:var(--faint); cursor:pointer; font-size:17px; }
+  .dismiss:hover { background:var(--line); color:var(--ink); }
+  .item.leaving { animation:leave .25s ease forwards; }
+  @keyframes leave { to { opacity:0; transform:translateX(16px); } }
+
+  .empty { text-align:center; padding:90px 0 40px; color:var(--soft); }
+  .empty h2 { font:500 italic 30px var(--serif); color:var(--ink); margin:0 0 6px; }
+
+  /* settings drawer */
+  .scrim { position:fixed; inset:0; background:rgba(10,8,5,.45); opacity:0; pointer-events:none; transition:.25s; backdrop-filter:blur(2px); }
+  .drawer { position:fixed; top:0; right:0; height:100vh; width:min(420px, 100vw); background:var(--bg2); border-left:1px solid var(--line);
+            transform:translateX(100%); transition:transform .35s cubic-bezier(.2,.8,.2,1); padding:36px 30px; overflow:auto; }
+  body.open .drawer { box-shadow:-30px 0 60px rgba(0,0,0,.25); }
+  body.open .scrim { opacity:1; pointer-events:auto; } body.open .drawer { transform:none; }
+  .drawer h2 { font:600 28px var(--serif); margin:0 0 4px; }
+  .drawer .sub { color:var(--soft); font-size:13px; margin-bottom:26px; }
+  .close { position:absolute; top:28px; right:24px; }
+  .group { font:600 11px var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin:26px 0 6px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 0; border-bottom:1px solid var(--line); }
+  .row b { font-weight:600; display:block; } .row small { color:var(--soft); font-size:12.5px; }
+  .switch { position:relative; width:42px; height:25px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; position:absolute; }
+  .switch i { position:absolute; inset:0; border-radius:999px; background:var(--line); border:1px solid var(--line); cursor:pointer; transition:.2s; }
+  .switch i::after { content:""; position:absolute; left:3px; top:3px; width:17px; height:17px; border-radius:50%; background:var(--soft); transition:.2s cubic-bezier(.2,.8,.2,1); }
+  .switch input:checked + i { background:var(--brass); border-color:var(--brass); }
+  .switch input:checked + i::after { transform:translateX(17px); background:#1b1408; }
+  .switch input:focus-visible + i { outline:2px solid var(--brass-hi); outline-offset:2px; }
+  .switch input:disabled + i { opacity:.35; cursor:default; }
+  .inline { display:flex; align-items:center; gap:8px; color:var(--soft); font-size:13px; }
+  input[type=text], input[type=time] { font:500 13px var(--sans); color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 9px; }
+  input[type=text] { width:130px; } input:focus { outline:none; border-color:var(--brass); }
+  input[type=range] { width:150px; accent-color:var(--brass); }
+  .num { font:500 12px var(--mono); color:var(--soft); width:38px; text-align:right; }
+
+  .toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%, 20px); opacity:0; background:var(--ink); color:var(--bg);
+           font:600 13px var(--sans); padding:10px 16px; border-radius:999px; transition:.25s; pointer-events:none; max-width:90vw; }
+  .toast.show { opacity:1; transform:translate(-50%, 0); } .toast.error { background:var(--err); color:#fff; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style></head>
-<body><main>
-  <header><h1>Bells<span class="count" id="count"></span></h1>
-    <div><button class="link" id="toggle-settings">Settings</button><button class="link" id="clear-all" hidden>Clear all</button></div></header>
-  <section class="settings" id="settings" hidden>
-    <div class="row"><div class="label"><b>Alert</b><span>On-screen box that stays until clicked</span></div><label class="switch"><input type="checkbox" data-key="BELL_ALERT"><i></i></label></div>
-    <div class="row"><div class="label"><b>Chime</b><span>One chime, even when muted</span></div><label class="switch"><input type="checkbox" data-key="BELL_CHIME"><i></i></label></div>
-    <div class="row"><div class="label"><b>Voice</b><span>Says your name and the reason</span></div><label class="switch"><input type="checkbox" data-key="BELL_VOICE"><i></i></label></div>
-    <div class="row"><div class="label"><b>Natural voice</b><span>Human-sounding voice instead of the built-in one (first time: ~120 MB download)</span></div><label class="switch"><input type="checkbox" data-key="BELL_NATURAL_VOICE"><i></i></label></div>
-    <div class="row"><div class="label"><b>Volume</b><span>How loud the chime and voice play</span></div>
-      <div class="inline"><input type="range" id="volume" min="0" max="100" step="5"><span id="volume-value" class="num"></span></div></div>
-    <div class="row"><div class="label"><b>Name</b><span>What the voice calls you</span></div><input type="text" id="name" placeholder="Your name"></div>
-    <div class="row"><div class="label"><b>Quiet hours</b><span>No chime or voice; bells still show here</span></div>
-      <div class="inline"><input type="time" id="quiet-start"><span>to</span><input type="time" id="quiet-end"><label class="switch"><input type="checkbox" id="quiet-on"><i></i></label></div></div>
-  </section>
-  <div class="status" id="status"></div>
-  <ul id="list"></ul>
-  <div class="empty" id="empty" hidden><b>All quiet</b>No bells right now.</div>
+<body>
+<main>
+  <header>
+    <svg class="bell" id="bell" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M32 6v5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <path d="M32 11c-10 0-17 7.5-17 18v11l-5 7h44l-5-7V29c0-10.5-7-18-17-18Z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M26 52a6 6 0 0 0 12 0" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M22 28c.6-5 3.6-8.6 8-9.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+    </svg>
+    <div class="title"><h1>Bells</h1><div class="summary" id="summary">&nbsp;</div></div>
+    <div class="tools"><button class="tool" id="clear-all" hidden>Clear all</button><button class="tool" id="open-settings">Settings</button></div>
+  </header>
+  <div id="list"></div>
+  <div class="empty" id="empty" hidden><h2>All quiet.</h2>Nothing needs you right now.</div>
 </main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Settings">
+  <button class="tool close" id="close-settings">Close</button>
+  <h2>Settings</h2><div class="sub">Changes save as you make them.</div>
+  <div class="group">When a bell rings</div>
+  <div class="row"><div><b>Alert</b><small>A box on screen that stays until clicked</small></div><label class="switch"><input type="checkbox" data-key="BELL_ALERT"><i></i></label></div>
+  <div class="row"><div><b>Chime</b><small>One chime, even when muted</small></div><label class="switch"><input type="checkbox" data-key="BELL_CHIME"><i></i></label></div>
+  <div class="row"><div><b>Voice</b><small>Says your name and the reason</small></div><label class="switch"><input type="checkbox" data-key="BELL_VOICE"><i></i></label></div>
+  <div class="row"><div><b>Natural voice</b><small>Human-sounding (first time: ~120 MB download)</small></div><label class="switch"><input type="checkbox" data-key="BELL_NATURAL_VOICE"><i></i></label></div>
+  <div class="group">Sound</div>
+  <div class="row"><div><b>Volume</b><small>For the chime and voice</small></div><div class="inline"><input type="range" id="volume" min="0" max="100" step="5"><span class="num" id="volume-value"></span></div></div>
+  <div class="row"><div><b>Name</b><small>What the voice calls you</small></div><input type="text" id="name" placeholder="Your name"></div>
+  <div class="group">Quiet hours</div>
+  <div class="row"><div><b>No sound between</b><small>Bells still show here</small></div><label class="switch"><input type="checkbox" id="quiet-on"><i></i></label></div>
+  <div class="row"><div class="inline"><input type="time" id="quiet-start"><span>and</span><input type="time" id="quiet-end"></div></div>
+</aside>
+<div class="toast" id="toast"></div>
+
 <script>
-const list = document.getElementById('list');
-function ago(iso) {
-  const s = (Date.now() - new Date(iso)) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-  return new Date(iso).toLocaleString([], {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-}
+const $ = id => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-async function post(path) { return fetch(path, {method:'POST', headers:{'X-Bells':'1'}}); }
+function post(path, body) {
+  const headers = {'X-Bells': '1'};
+  if (body) headers['Content-Type'] = 'application/json';
+  return fetch(path, {method: 'POST', headers, body: body && JSON.stringify(body)});
+}
+let toastTimer;
+function toast(text, error) {
+  const t = $('toast'); t.textContent = text; t.className = 'toast show' + (error ? ' error' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast' + (error ? ' error' : ''), error ? 5000 : 1800);
+}
+
+/* ---- bells ---- */
+const seen = new Set(); let lastJson = '', firstLoad = true;
+function dayLabel(d) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const day = new Date(d); day.setHours(0,0,0,0);
+  const diff = (today - day) / 86400000;
+  if (diff === 0) return 'Today'; if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString([], {weekday:'long', day:'numeric', month:'long'});
+}
+function bellItem(b, isNew) {
+  const when = new Date(b.time), fresh = Date.now() - when < 3600 * 1000;
+  const li = el('li', 'item' + (isNew ? ' new' : '') + (fresh ? ' fresh' : ''));
+  li.append(el('div', 'time', when.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})));
+  const body = el('div'); body.append(el('div', 'reason', b.reason));
+  const meta = el('div', 'meta'); [b.project, b.session_title].filter(Boolean).forEach(m => meta.append(el('span', null, m)));
+  body.append(meta); li.append(body);
+  const actions = el('div', 'actions');
+  const go = el('button', 'go', b.terminal_id ? 'Open session →' : 'No session'); go.disabled = !b.terminal_id;
+  go.onclick = async () => { if (!(await post('/focus/' + b.terminal_id)).ok) { go.textContent = 'Session closed'; go.disabled = true; } };
+  const x = el('button', 'dismiss', '×'); x.title = 'Clear'; x.setAttribute('aria-label', 'Clear this bell');
+  x.onclick = async () => { li.classList.add('leaving'); await post('/clear/' + b.id); setTimeout(render, 220); };
+  actions.append(go, x); li.append(actions);
+  return li;
+}
 async function render() {
   const bells = await (await fetch('/bells.json')).json();
-  document.getElementById('count').textContent = bells.length ? bells.length : '';
-  document.getElementById('clear-all').hidden = !bells.length;
-  document.getElementById('empty').hidden = !!bells.length;
-  list.replaceChildren(...bells.map(b => {
-    const li = el('li'); li.append(el('span', 'dot'));
-    const text = el('div'); text.append(el('div', 'reason', b.reason));
-    text.append(el('div', 'meta', [ago(b.time), b.project, b.session_title].filter(Boolean).join('  ·  ')));
-    li.append(text);
-    const open = el('button', 'open', b.terminal_id ? 'Open session' : 'No session');
-    open.disabled = !b.terminal_id;
-    open.onclick = async () => { if (!(await post('/focus/' + b.terminal_id)).ok) { open.textContent = 'Session closed'; open.disabled = true; } };
-    const x = el('button', 'x', '×'); x.title = 'Clear';
-    x.onclick = async () => { await post('/clear/' + b.id); render(); };
-    li.append(open, x);
-    return li;
-  }));
+  const json = JSON.stringify(bells);
+  if (json === lastJson) return; lastJson = json;
+  const arrived = bells.some(b => !seen.has(b.id)) && !firstLoad;
+  const fresh = bells.filter(b => Date.now() - new Date(b.time) < 3600 * 1000).length;
+  $('summary').innerHTML = !bells.length ? 'Nothing waiting' :
+    (fresh ? `<b>${fresh} in the last hour</b> · ` : '') + `${bells.length} ${bells.length === 1 ? 'bell' : 'bells'} kept`;
+  $('clear-all').hidden = !bells.length; $('empty').hidden = !!bells.length;
+  const list = $('list'); list.replaceChildren();
+  let currentDay = null, ul = null, i = 0;
+  for (const b of bells) {
+    const label = dayLabel(new Date(b.time));
+    if (label !== currentDay) { currentDay = label; list.append(el('div', 'day', label)); ul = el('ul', 'bells'); list.append(ul); }
+    const isNew = firstLoad || !seen.has(b.id);
+    const li = bellItem(b, isNew); if (isNew) li.style.animationDelay = (firstLoad ? Math.min(i, 12) * 40 : 0) + 'ms';
+    ul.append(li); seen.add(b.id); i++;
+  }
+  if (arrived) { const bell = $('bell'); bell.classList.remove('swing'); void bell.offsetWidth; bell.classList.add('swing'); }
+  firstLoad = false;
 }
-document.getElementById('clear-all').onclick = async () => { await post('/clear-all'); render(); };
-const status = document.getElementById('status');
+$('clear-all').onclick = async () => { if (confirm('Clear every bell?')) { await post('/clear-all'); render(); } };
+
+/* ---- settings ---- */
 let settings = {};
 function showSettings() {
   document.querySelectorAll('[data-key]').forEach(i => i.checked = (settings[i.dataset.key] || 'on') === 'on');
   document.querySelector('[data-key=BELL_NATURAL_VOICE]').disabled = (settings.BELL_VOICE || 'on') !== 'on';
-  document.getElementById('name').value = settings.BELL_NAME || '';
-  document.getElementById('volume').value = settings.BELL_VOLUME || 85;
-  document.getElementById('volume-value').textContent = (settings.BELL_VOLUME || 85) + '%';
-  const q = settings.BELL_QUIET_HOURS;
-  const [start, end] = (q || '20:00-08:00').split('-');
-  document.getElementById('quiet-start').value = start; document.getElementById('quiet-end').value = end;
-  document.getElementById('quiet-on').checked = !!q;
+  $('name').value = settings.BELL_NAME || '';
+  $('volume').value = settings.BELL_VOLUME || 85; $('volume-value').textContent = (settings.BELL_VOLUME || 85) + '%';
+  const q = settings.BELL_QUIET_HOURS, [start, end] = (q || '20:00-08:00').split('-');
+  $('quiet-start').value = start; $('quiet-end').value = end; $('quiet-on').checked = !!q;
 }
 async function loadSettings() { settings = await (await fetch('/settings.json')).json(); showSettings(); }
 async function save(changes) {
-  status.className = 'status';
-  status.textContent = changes.BELL_NATURAL_VOICE === 'on' ? 'Saving… (installing the natural voice can take a minute)' : 'Saving…';
-  const r = await fetch('/settings', {method:'POST', headers:{'Content-Type':'application/json', 'X-Bells':'1'}, body:JSON.stringify(changes)});
-  const body = await r.json();
-  status.textContent = r.ok ? 'Saved' : 'Not saved: ' + body.message;
-  if (!r.ok) status.className = 'status error';
+  toast(changes.BELL_NATURAL_VOICE === 'on' ? 'Installing the natural voice… this can take a minute' : 'Saving…');
+  const r = await post('/settings', changes); const body = await r.json();
+  if (r.ok) toast('Saved'); else toast('Not saved: ' + body.message, true);
   await loadSettings();
-  if (r.ok) setTimeout(() => { if (status.textContent === 'Saved') status.textContent = ''; }, 2000);
 }
 document.querySelectorAll('[data-key]').forEach(i => i.onchange = () => save({[i.dataset.key]: i.checked ? 'on' : 'off'}));
-const volume = document.getElementById('volume');
-volume.oninput = () => document.getElementById('volume-value').textContent = volume.value + '%';
-volume.onchange = () => save({BELL_VOLUME: volume.value});
-document.getElementById('name').onchange = e => save({BELL_NAME: e.target.value.trim()});
+$('name').onchange = e => save({BELL_NAME: e.target.value.trim()});
+$('volume').oninput = () => $('volume-value').textContent = $('volume').value + '%';
+$('volume').onchange = () => save({BELL_VOLUME: $('volume').value});
 function saveQuiet() {
-  const on = document.getElementById('quiet-on').checked;
-  const s = document.getElementById('quiet-start').value, e = document.getElementById('quiet-end').value;
+  const on = $('quiet-on').checked, s = $('quiet-start').value, e = $('quiet-end').value;
   save({BELL_QUIET_HOURS: on && s && e ? s + '-' + e : 'off'});
 }
-['quiet-start', 'quiet-end', 'quiet-on'].forEach(id => document.getElementById(id).onchange = saveQuiet);
-document.getElementById('toggle-settings').onclick = () => {
-  const panel = document.getElementById('settings'); panel.hidden = !panel.hidden;
-  if (!panel.hidden) loadSettings();
-};
-if (location.hash === '#settings') { document.getElementById('settings').hidden = false; loadSettings(); }
+['quiet-start', 'quiet-end', 'quiet-on'].forEach(id => $(id).onchange = saveQuiet);
+function openSettings(open) { document.body.classList.toggle('open', open); if (open) loadSettings(); }
+$('open-settings').onclick = () => openSettings(true);
+$('close-settings').onclick = $('scrim').onclick = () => openSettings(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') openSettings(false); });
+if (location.hash === '#settings') openSettings(true);
+
 render(); setInterval(render, 5000);
 </script></body></html>"""
 
