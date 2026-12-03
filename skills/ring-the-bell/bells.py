@@ -84,6 +84,9 @@ def save_settings(changes):
     for key in FLAGS:
         if settings.get(key, "on") not in ("on", "off"):
             return False, f"{key} must be on or off"
+    volume = settings.get("BELL_VOLUME", "85")
+    if not volume.isdigit() or int(volume) > 100:
+        return False, "Volume must be a whole number from 0 to 100"
     if not NAME.match(settings.get("BELL_NAME", "")):
         return False, "Name may only contain letters, spaces, dots, dashes and apostrophes"
     if settings.get("BELL_QUIET_HOURS", "") not in ("", "off") and not QUIET.match(settings["BELL_QUIET_HOURS"]):
@@ -144,6 +147,8 @@ PAGE = """<!doctype html>
   .inline { display:flex; align-items:center; gap:8px; }
   input[type=time], input[type=text] { font:inherit; font-size:13px; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
   input[type=text] { width:120px; }
+  input[type=range] { width:160px; accent-color:#16a34a; }
+  .num { color:var(--muted); font-size:13px; width:34px; text-align:right; font-variant-numeric:tabular-nums; }
   .status { color:var(--muted); font-size:13px; min-height:18px; margin:-14px 0 18px; text-align:right; }
   .status.error { color:var(--red); }
   .empty { text-align:center; color:var(--muted); padding:72px 0; }
@@ -154,9 +159,11 @@ PAGE = """<!doctype html>
     <div><button class="link" id="toggle-settings">Settings</button><button class="link" id="clear-all" hidden>Clear all</button></div></header>
   <section class="settings" id="settings" hidden>
     <div class="row"><div class="label"><b>Alert</b><span>On-screen box that stays until clicked</span></div><label class="switch"><input type="checkbox" data-key="BELL_ALERT"><i></i></label></div>
-    <div class="row"><div class="label"><b>Chime</b><span>One loud chime, even when muted</span></div><label class="switch"><input type="checkbox" data-key="BELL_CHIME"><i></i></label></div>
+    <div class="row"><div class="label"><b>Chime</b><span>One chime, even when muted</span></div><label class="switch"><input type="checkbox" data-key="BELL_CHIME"><i></i></label></div>
     <div class="row"><div class="label"><b>Voice</b><span>Says your name and the reason</span></div><label class="switch"><input type="checkbox" data-key="BELL_VOICE"><i></i></label></div>
     <div class="row"><div class="label"><b>Natural voice</b><span>Human-sounding voice instead of the built-in one (first time: ~120 MB download)</span></div><label class="switch"><input type="checkbox" data-key="BELL_NATURAL_VOICE"><i></i></label></div>
+    <div class="row"><div class="label"><b>Volume</b><span>How loud the chime and voice play</span></div>
+      <div class="inline"><input type="range" id="volume" min="0" max="100" step="5"><span id="volume-value" class="num"></span></div></div>
     <div class="row"><div class="label"><b>Name</b><span>What the voice calls you</span></div><input type="text" id="name" placeholder="Your name"></div>
     <div class="row"><div class="label"><b>Quiet hours</b><span>No chime or voice; bells still show here</span></div>
       <div class="inline"><input type="time" id="quiet-start"><span>to</span><input type="time" id="quiet-end"><label class="switch"><input type="checkbox" id="quiet-on"><i></i></label></div></div>
@@ -202,6 +209,8 @@ function showSettings() {
   document.querySelectorAll('[data-key]').forEach(i => i.checked = (settings[i.dataset.key] || 'on') === 'on');
   document.querySelector('[data-key=BELL_NATURAL_VOICE]').disabled = (settings.BELL_VOICE || 'on') !== 'on';
   document.getElementById('name').value = settings.BELL_NAME || '';
+  document.getElementById('volume').value = settings.BELL_VOLUME || 85;
+  document.getElementById('volume-value').textContent = (settings.BELL_VOLUME || 85) + '%';
   const q = settings.BELL_QUIET_HOURS;
   const [start, end] = (q || '20:00-08:00').split('-');
   document.getElementById('quiet-start').value = start; document.getElementById('quiet-end').value = end;
@@ -219,6 +228,9 @@ async function save(changes) {
   if (r.ok) setTimeout(() => { if (status.textContent === 'Saved') status.textContent = ''; }, 2000);
 }
 document.querySelectorAll('[data-key]').forEach(i => i.onchange = () => save({[i.dataset.key]: i.checked ? 'on' : 'off'}));
+const volume = document.getElementById('volume');
+volume.oninput = () => document.getElementById('volume-value').textContent = volume.value + '%';
+volume.onchange = () => save({BELL_VOLUME: volume.value});
 document.getElementById('name').onchange = e => save({BELL_NAME: e.target.value.trim()});
 function saveQuiet() {
   const on = document.getElementById('quiet-on').checked;
