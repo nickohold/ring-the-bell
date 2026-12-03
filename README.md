@@ -15,8 +15,8 @@ When it rings:
   local and offline) instead of the built-in macOS voice.
 - 🚨 **Alert**: an on-screen box that stays until you click it, with a **Go to session** button.
 - 📋 **Page**: http://localhost:7341 lists every bell. **Open session** brings the exact
-  Ghostty terminal that rang it to the front, or opens the same live session in the Claude desktop app
-  (your choice; Claude desktop needs a session connected to claude.ai). Clear bells one by one or all at once.
+  Ghostty terminal or Rex pane that rang it to the front, or opens the same live session in the
+  Claude desktop app (your choice; Claude desktop needs a session connected to claude.ai). Clear bells one by one or all at once.
 
 Each feature can be turned on or off.
 
@@ -51,9 +51,11 @@ stays the same across plugin updates.
 - `python3`.
 - Natural voice: [uv](https://docs.astral.sh/uv/) (`brew install uv`). Its code ships with the plugin;
   setup downloads the voice model (~120 MB) only when it is on.
-- Jumping back to a session: [Ghostty](https://ghostty.org) 1.3 or later. In other terminals the bell
-  still rings; only the jump is missing.
+- Jumping back to a session: [Ghostty](https://ghostty.org) 1.3 or later, Rex with its `rex` command, or the
+  Claude desktop app. In other terminals the bell still rings; only the jump is missing.
 - The first bell may ask to let your terminal control Ghostty and System Events; allow it.
+- Rex: jumping to a pane in a different Rex session needs Remote Control turned on in Rex's Settings,
+  under General. Without it the jump works within the session Rex is showing.
 - Works only when Claude Code runs on your Mac, not in cloud sessions.
 
 ## Files

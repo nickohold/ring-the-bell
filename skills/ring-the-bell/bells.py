@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bells: the log of every emergency bell Claude rang, and the page that shows it.
 
-  bells.py log <reason> <cwd> <terminal_id> <session_title> <remote_session>
+  bells.py log <reason> <cwd> <terminal_id> <session_title> <remote_session> <rex_block>
                                                                append one bell, print its id (called by ring.sh)
   bells.py stop <bell_id>                                      stop that bell's sound and put the volume back
-  bells.py go <bell_id>                                        open the session that rang it (Ghostty or Claude desktop)
+  bells.py go <bell_id>                                        open the session that rang it (Ghostty, Rex or Claude desktop)
   bells.py serve                                               run the bells page on http://localhost:7341
   bells.py ensure                                              start the page in the background if it is not running
   bells.py open                                                ensure, then open the page in the browser
@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -35,10 +36,11 @@ NAME = re.compile(r"^[\w' .-]{0,40}$")
 PORT = 7341
 TERMINAL_ID = re.compile(r"^[0-9A-F-]{36}$")  # Ghostty terminal ids are UUIDs
 REMOTE_SESSION = re.compile(r"^session_[A-Za-z0-9_-]{1,80}$")  # a Claude Code session connected to claude.ai
-GO_TO = ("ghostty", "claude-desktop")  # where "Go to session" opens; the first is the default
+REX_BLOCK = re.compile(r"^block:[0-9a-f-]{36}$")  # a Rex terminal pane
+GO_TO = ("ghostty", "rex", "claude-desktop")  # where "Go to session" opens; the first is the default
 
 
-def log_bell(reason, cwd, terminal_id, session_title, remote_session=""):
+def log_bell(reason, cwd, terminal_id, session_title, remote_session="", rex_block=""):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     bell = {
         "time": datetime.now().isoformat(timespec="seconds"),
@@ -48,6 +50,7 @@ def log_bell(reason, cwd, terminal_id, session_title, remote_session=""):
         "terminal_id": terminal_id,
         "session_title": session_title,
         "remote_session": remote_session if REMOTE_SESSION.match(remote_session) else "",
+        "rex_block": rex_block if REX_BLOCK.match(rex_block) else "",
     }
     with LOG.open("a") as f:
         f.write(json.dumps(bell) + "\n")
@@ -138,16 +141,49 @@ def save_settings(changes):
 
 
 def go_to_session(bell_id_):
-    """Open the session that rang this bell where the user chose: the same live session in
-    Claude desktop, or its Ghostty terminal. Claude desktop needs a session connected to
-    claude.ai; without one, Ghostty is used. True if it opened."""
+    """Open the session that rang this bell: first where the user chose (Ghostty, Rex or
+    Claude desktop), then wherever else the bell knows how to reach it. A bell only knows
+    the places it was rung from: its Ghostty terminal, its Rex pane, and its claude.ai
+    session (for Claude desktop). True if it opened."""
     bell = next((b for b in read_bells() if bell_id(b) == bell_id_), None)
     if bell is None:
         return False
-    remote = bell.get("remote_session", "")
-    if read_settings().get("BELL_GO_TO", GO_TO[0]) == "claude-desktop" and REMOTE_SESSION.match(remote):
-        return subprocess.run(["open", f"claude://code/{remote}"]).returncode == 0
-    return focus_ghostty(bell.get("terminal_id", ""))
+    openers = {
+        "ghostty": lambda: focus_ghostty(bell.get("terminal_id", "")),
+        "rex": lambda: focus_rex(bell.get("rex_block", "")),
+        "claude-desktop": lambda: open_in_claude_desktop(bell.get("remote_session", "")),
+    }
+    chosen = read_settings().get("BELL_GO_TO", GO_TO[0])
+    order = [chosen] + [target for target in GO_TO if target != chosen]
+    return any(openers[target]() for target in order if target in openers)
+
+
+def open_in_claude_desktop(remote_session):
+    """Open the same live session in the Claude desktop app."""
+    if not REMOTE_SESSION.match(remote_session):
+        return False
+    return subprocess.run(["open", f"claude://code/{remote_session}"]).returncode == 0
+
+
+def focus_rex(block):
+    """Show the Rex pane: focus it in its tab, show its session in the Rex app, bring Rex forward."""
+    rex = shutil.which("rex")
+    if not REX_BLOCK.match(block) or rex is None:
+        return False
+    run = lambda *args: subprocess.run([rex, *args], capture_output=True, text=True)
+    inspect = run("session", "inspect", block, "--json")
+    if inspect.returncode != 0:
+        return False  # the pane is gone
+    session_id = json.loads(inspect.stdout)["session_id"]
+    window_id = json.loads(run("block", "inspect", block, "--json").stdout)["block"]["window_id"]
+    run("focus", "-s", block, block)
+    clients = json.loads(run("client", "ls", "--json").stdout)["clients"]
+    # Switching the session the app shows needs Rex's Remote Control setting; without it this
+    # step fails and the jump still works within the session Rex is showing.
+    for client in clients:
+        if client.get("info", {}).get("kind") == "app":
+            run("-C", client["client_id"], "do", "session.select", f"session_id={session_id}", f"window_id={window_id}")
+    return subprocess.run(["open", "-a", "Rex"]).returncode == 0
 
 
 def focus_ghostty(terminal_id):
@@ -279,8 +315,8 @@ PAGE = """<!doctype html>
   <div class="row"><div><b>Natural voice</b><small>Human-sounding (first time: ~120 MB download)</small></div><label class="switch"><input type="checkbox" data-key="BELL_NATURAL_VOICE"><i></i></label></div>
   <div class="group">Sound</div>
   <div class="row"><div><b>Volume</b><small>For the chime and voice</small></div><div class="inline"><input type="range" id="volume" min="0" max="100" step="5"><span class="num" id="volume-value"></span></div></div>
-  <div class="row"><div><b>Go to session opens</b><small>Claude desktop needs a session connected to claude.ai</small></div>
-    <select id="go-to"><option value="ghostty">Ghostty</option><option value="claude-desktop">Claude desktop</option></select></div>
+  <div class="row"><div><b>Go to session opens</b><small>Falls back to wherever else the session can be reached</small></div>
+    <select id="go-to"><option value="ghostty">Ghostty</option><option value="rex">Rex</option><option value="claude-desktop">Claude desktop</option></select></div>
   <div class="row"><div><b>Name</b><small>What the voice calls you</small></div><input type="text" id="name" placeholder="Your name"></div>
   <div class="group">Quiet hours</div>
   <div class="row"><div><b>No sound between</b><small>Bells still show here</small></div><label class="switch"><input type="checkbox" id="quiet-on"><i></i></label></div>
@@ -319,7 +355,7 @@ function bellItem(b, isNew) {
   const meta = el('div', 'meta'); [b.project, b.session_title].filter(Boolean).forEach(m => meta.append(el('span', null, m)));
   body.append(meta); li.append(body);
   const actions = el('div', 'actions');
-  const reachable = b.terminal_id || b.remote_session;
+  const reachable = b.terminal_id || b.rex_block || b.remote_session;
   const go = el('button', 'go', reachable ? 'Open session →' : 'No session'); go.disabled = !reachable;
   go.onclick = async () => { post('/stop/' + b.id); if (!(await post('/go/' + b.id)).ok) { go.textContent = 'Session closed'; go.disabled = true; } };
   const x = el('button', 'dismiss', '×'); x.title = 'Clear'; x.setAttribute('aria-label', 'Clear this bell');
@@ -450,7 +486,7 @@ def ensure_page_running():
 if __name__ == "__main__":
     command = sys.argv[1]
     if command == "log":
-        print(log_bell(*sys.argv[2:7]))
+        print(log_bell(*sys.argv[2:8]))
     elif command == "stop":
         stop_sound([sys.argv[2]])
     elif command == "go":
