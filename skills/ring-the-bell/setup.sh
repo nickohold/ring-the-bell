@@ -2,7 +2,7 @@
 # Set up the emergency bell: choose which features are on, and install only what they need.
 # Run again any time to change your choices. Answers are saved to ~/.claude/bells/config.
 #
-# Non-interactive: BELL_NAME=Ana BELL_PAGE=on BELL_ALERT=on BELL_CHIME=on BELL_VOICE=on BELL_NATURAL_VOICE=on BELL_QUIET_HOURS="20:00-08:00" BELL_VOLUME=85 bash setup.sh --yes  (BELL_QUIET_HOURS=off for none)
+# Non-interactive: BELL_NAME=Ana BELL_PAGE=on BELL_ALERT=on BELL_CHIME=on BELL_VOICE=on BELL_NATURAL_VOICE=on BELL_QUIET_HOURS="20:00-08:00" BELL_VOLUME=85 BELL_GO_TO=ghostty bash setup.sh --yes  (BELL_QUIET_HOURS=off for none)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 config_dir="$HOME/.claude/bells"
@@ -10,10 +10,10 @@ config="$config_dir/config"
 mkdir -p "$config_dir"
 
 # Defaults: values given on the command line, else the saved answers, else on.
-given=$(declare -p BELL_NAME BELL_PAGE BELL_ALERT BELL_CHIME BELL_VOICE BELL_NATURAL_VOICE BELL_QUIET_HOURS BELL_VOLUME 2>/dev/null || true)
+given=$(declare -p BELL_NAME BELL_PAGE BELL_ALERT BELL_CHIME BELL_VOICE BELL_NATURAL_VOICE BELL_QUIET_HOURS BELL_VOLUME BELL_GO_TO 2>/dev/null || true)
 [ -f "$config" ] && . "$config"
 eval "$given"
-: "${BELL_NAME:=}" "${BELL_PAGE:=on}" "${BELL_ALERT:=on}" "${BELL_CHIME:=on}" "${BELL_VOICE:=on}" "${BELL_NATURAL_VOICE:=on}" "${BELL_VOLUME:=85}"
+: "${BELL_NAME:=}" "${BELL_PAGE:=on}" "${BELL_ALERT:=on}" "${BELL_CHIME:=on}" "${BELL_VOICE:=on}" "${BELL_NATURAL_VOICE:=on}" "${BELL_VOLUME:=85}" "${BELL_GO_TO:=ghostty}"
 [ -n "${BELL_QUIET_HOURS+set}" ] || BELL_QUIET_HOURS="20:00-08:00"
 
 ask_flag() {  # ask_flag VAR "question"
@@ -34,6 +34,8 @@ if [ "${1:-}" != "--yes" ]; then
   ask_flag BELL_CHIME "Chime: one loud chime, even if the Mac is muted"
   ask_flag BELL_VOICE "Voice: says '<name>, I need you now' and the reason"
   ask_flag BELL_NATURAL_VOICE "Natural voice: a human-sounding voice instead of the built-in macOS one (local, offline; ~120 MB download)"
+  read -r -p "Go to session opens: ghostty, or claude-desktop (needs a session connected to claude.ai) [$BELL_GO_TO]: " answer
+  BELL_GO_TO="${answer:-$BELL_GO_TO}"
   read -r -p "Volume of the chime and voice, 0-100 [$BELL_VOLUME]: " answer
   BELL_VOLUME="${answer:-$BELL_VOLUME}"
   read -r -p "Quiet hours: no chime or voice between these times, e.g. 20:00-08:00, or off [${BELL_QUIET_HOURS:-off}]: " answer
@@ -49,6 +51,8 @@ if ! [[ "$BELL_VOLUME" =~ ^[0-9]+$ ]] || [ "$BELL_VOLUME" -gt 100 ]; then
   echo "Volume must be a whole number from 0 to 100; got: $BELL_VOLUME"; exit 1
 fi
 
+case "$BELL_GO_TO" in ghostty|claude-desktop) ;; *) echo "Go to session must be ghostty or claude-desktop; got: $BELL_GO_TO"; exit 1 ;; esac
+
 cat > "$config" <<CONF
 # Emergency bell settings. Change with: bash $here/setup.sh
 BELL_NAME="$BELL_NAME"
@@ -59,6 +63,7 @@ BELL_VOICE=$BELL_VOICE
 BELL_NATURAL_VOICE=$BELL_NATURAL_VOICE
 BELL_QUIET_HOURS="$BELL_QUIET_HOURS"
 BELL_VOLUME=$BELL_VOLUME
+BELL_GO_TO=$BELL_GO_TO
 CONF
 
 # Natural voice: the Kokoro model and its Python environment, only when the voice and the natural voice are on.
@@ -96,6 +101,6 @@ exec bash "\$latest" "\$@"
 SHIM
 chmod +x "$config_dir/ring.sh"
 
-echo "Bell set up: page=$BELL_PAGE alert=$BELL_ALERT chime=$BELL_CHIME voice=$BELL_VOICE natural_voice=$BELL_NATURAL_VOICE quiet_hours=${BELL_QUIET_HOURS:-off} volume=$BELL_VOLUME name=${BELL_NAME:-<none>}"
+echo "Bell set up: page=$BELL_PAGE alert=$BELL_ALERT chime=$BELL_CHIME voice=$BELL_VOICE natural_voice=$BELL_NATURAL_VOICE quiet_hours=${BELL_QUIET_HOURS:-off} volume=$BELL_VOLUME go_to=$BELL_GO_TO name=${BELL_NAME:-<none>}"
 [ "$BELL_PAGE" = on ] && echo "Bells page: http://localhost:7341"
 echo "Ring it from anywhere: bash ~/.claude/bells/ring.sh \"This is a test.\""

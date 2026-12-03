@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Bells: the log of every emergency bell Claude rang, and the page that shows it.
 
-  bells.py log <reason> <cwd> <terminal_id> <session_title>   append one bell, print its id (called by ring.sh)
+  bells.py log <reason> <cwd> <terminal_id> <session_title> <remote_session>
+                                                               append one bell, print its id (called by ring.sh)
   bells.py stop <bell_id>                                      stop that bell's sound and put the volume back
-  bells.py focus <terminal_id>                                 bring that Ghostty terminal to the front
+  bells.py go <bell_id>                                        open the session that rang it (Ghostty or Claude desktop)
   bells.py serve                                               run the bells page on http://localhost:7341
   bells.py ensure                                              start the page in the background if it is not running
   bells.py open                                                ensure, then open the page in the browser
@@ -33,9 +34,11 @@ QUIET = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
 NAME = re.compile(r"^[\w' .-]{0,40}$")
 PORT = 7341
 TERMINAL_ID = re.compile(r"^[0-9A-F-]{36}$")  # Ghostty terminal ids are UUIDs
+REMOTE_SESSION = re.compile(r"^session_[A-Za-z0-9_-]{1,80}$")  # a Claude Code session connected to claude.ai
+GO_TO = ("ghostty", "claude-desktop")  # where "Go to session" opens; the first is the default
 
 
-def log_bell(reason, cwd, terminal_id, session_title):
+def log_bell(reason, cwd, terminal_id, session_title, remote_session=""):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     bell = {
         "time": datetime.now().isoformat(timespec="seconds"),
@@ -44,6 +47,7 @@ def log_bell(reason, cwd, terminal_id, session_title):
         "cwd": cwd,
         "terminal_id": terminal_id,
         "session_title": session_title,
+        "remote_session": remote_session if REMOTE_SESSION.match(remote_session) else "",
     }
     with LOG.open("a") as f:
         f.write(json.dumps(bell) + "\n")
@@ -121,6 +125,8 @@ def save_settings(changes):
         return False, "Volume must be a whole number from 0 to 100"
     if not NAME.match(settings.get("BELL_NAME", "")):
         return False, "Name may only contain letters, spaces, dots, dashes and apostrophes"
+    if settings.get("BELL_GO_TO", GO_TO[0]) not in GO_TO:
+        return False, "Go to session must be one of: " + ", ".join(GO_TO)
     if settings.get("BELL_QUIET_HOURS", "") not in ("", "off") and not QUIET.match(settings["BELL_QUIET_HOURS"]):
         return False, "Quiet hours must look like 20:00-08:00"
     settings["BELL_PAGE"] = "on"  # the page cannot switch itself off
@@ -131,7 +137,20 @@ def save_settings(changes):
     return run.returncode == 0, (run.stdout + run.stderr).strip().splitlines()[-1:] or [""]
 
 
-def focus(terminal_id):
+def go_to_session(bell_id_):
+    """Open the session that rang this bell where the user chose: the same live session in
+    Claude desktop, or its Ghostty terminal. Claude desktop needs a session connected to
+    claude.ai; without one, Ghostty is used. True if it opened."""
+    bell = next((b for b in read_bells() if bell_id(b) == bell_id_), None)
+    if bell is None:
+        return False
+    remote = bell.get("remote_session", "")
+    if read_settings().get("BELL_GO_TO", GO_TO[0]) == "claude-desktop" and REMOTE_SESSION.match(remote):
+        return subprocess.run(["open", f"claude://code/{remote}"]).returncode == 0
+    return focus_ghostty(bell.get("terminal_id", ""))
+
+
+def focus_ghostty(terminal_id):
     """True if Ghostty focused the terminal; False if it no longer exists."""
     if not TERMINAL_ID.match(terminal_id):
         return False
@@ -223,7 +242,8 @@ PAGE = """<!doctype html>
   .switch input:disabled + i { opacity:.35; cursor:default; }
   .inline { display:flex; align-items:center; gap:8px; color:var(--soft); font-size:13px; }
   input[type=text], input[type=time] { font:500 13px var(--sans); color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 9px; }
-  input[type=text] { width:130px; } input:focus { outline:none; border-color:var(--soft); }
+  input[type=text] { width:130px; }
+  select { font:500 13px var(--sans); color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 9px; } input:focus { outline:none; border-color:var(--soft); }
   input[type=range] { width:150px; accent-color:var(--ink); }
   .num { font:500 12px var(--mono); color:var(--soft); width:38px; text-align:right; }
 
@@ -259,6 +279,8 @@ PAGE = """<!doctype html>
   <div class="row"><div><b>Natural voice</b><small>Human-sounding (first time: ~120 MB download)</small></div><label class="switch"><input type="checkbox" data-key="BELL_NATURAL_VOICE"><i></i></label></div>
   <div class="group">Sound</div>
   <div class="row"><div><b>Volume</b><small>For the chime and voice</small></div><div class="inline"><input type="range" id="volume" min="0" max="100" step="5"><span class="num" id="volume-value"></span></div></div>
+  <div class="row"><div><b>Go to session opens</b><small>Claude desktop needs a session connected to claude.ai</small></div>
+    <select id="go-to"><option value="ghostty">Ghostty</option><option value="claude-desktop">Claude desktop</option></select></div>
   <div class="row"><div><b>Name</b><small>What the voice calls you</small></div><input type="text" id="name" placeholder="Your name"></div>
   <div class="group">Quiet hours</div>
   <div class="row"><div><b>No sound between</b><small>Bells still show here</small></div><label class="switch"><input type="checkbox" id="quiet-on"><i></i></label></div>
@@ -297,8 +319,9 @@ function bellItem(b, isNew) {
   const meta = el('div', 'meta'); [b.project, b.session_title].filter(Boolean).forEach(m => meta.append(el('span', null, m)));
   body.append(meta); li.append(body);
   const actions = el('div', 'actions');
-  const go = el('button', 'go', b.terminal_id ? 'Open session →' : 'No session'); go.disabled = !b.terminal_id;
-  go.onclick = async () => { post('/stop/' + b.id); if (!(await post('/focus/' + b.terminal_id)).ok) { go.textContent = 'Session closed'; go.disabled = true; } };
+  const reachable = b.terminal_id || b.remote_session;
+  const go = el('button', 'go', reachable ? 'Open session →' : 'No session'); go.disabled = !reachable;
+  go.onclick = async () => { post('/stop/' + b.id); if (!(await post('/go/' + b.id)).ok) { go.textContent = 'Session closed'; go.disabled = true; } };
   const x = el('button', 'dismiss', '×'); x.title = 'Clear'; x.setAttribute('aria-label', 'Clear this bell');
   x.onclick = async () => { li.classList.add('leaving'); await post('/clear/' + b.id); setTimeout(render, 220); };
   actions.append(go, x); li.append(actions);
@@ -333,6 +356,7 @@ function showSettings() {
   document.querySelectorAll('[data-key]').forEach(i => i.checked = (settings[i.dataset.key] || 'on') === 'on');
   document.querySelector('[data-key=BELL_NATURAL_VOICE]').disabled = (settings.BELL_VOICE || 'on') !== 'on';
   $('name').value = settings.BELL_NAME || '';
+  $('go-to').value = settings.BELL_GO_TO || 'ghostty';
   $('volume').value = settings.BELL_VOLUME || 85; $('volume-value').textContent = (settings.BELL_VOLUME || 85) + '%';
   const q = settings.BELL_QUIET_HOURS, [start, end] = (q || '20:00-08:00').split('-');
   $('quiet-start').value = start; $('quiet-end').value = end; $('quiet-on').checked = !!q;
@@ -345,6 +369,7 @@ async function save(changes) {
   await loadSettings();
 }
 document.querySelectorAll('[data-key]').forEach(i => i.onchange = () => save({[i.dataset.key]: i.checked ? 'on' : 'off'}));
+$('go-to').onchange = e => save({BELL_GO_TO: e.target.value});
 $('name').onchange = e => save({BELL_NAME: e.target.value.trim()});
 $('volume').oninput = () => $('volume-value').textContent = $('volume').value + '%';
 $('volume').onchange = () => save({BELL_VOLUME: $('volume').value});
@@ -391,8 +416,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith("/stop/"):
             stop_sound([self.path.removeprefix("/stop/")])
             self.reply(200)
-        elif self.path.startswith("/focus/"):
-            self.reply(200 if focus(self.path.removeprefix("/focus/")) else 410)
+        elif self.path.startswith("/go/"):
+            self.reply(200 if go_to_session(self.path.removeprefix("/go/")) else 410)
         elif self.path.startswith("/clear/"):
             clear({self.path.removeprefix("/clear/")})
             self.reply(200)
@@ -425,11 +450,11 @@ def ensure_page_running():
 if __name__ == "__main__":
     command = sys.argv[1]
     if command == "log":
-        print(log_bell(*sys.argv[2:6]))
+        print(log_bell(*sys.argv[2:7]))
     elif command == "stop":
         stop_sound([sys.argv[2]])
-    elif command == "focus":
-        sys.exit(0 if focus(sys.argv[2]) else 1)
+    elif command == "go":
+        sys.exit(0 if go_to_session(sys.argv[2]) else 1)
     elif command == "ensure":
         ensure_page_running()
     elif command == "open":
