@@ -43,12 +43,14 @@ AS
   printf '\033]2;%s\007' "$session_title" > "/dev/$tty"
 fi
 
-python3 "$here/bells.py" log "$reason" "$PWD" "$terminal_id" "$session_title"
+bell_id=$(python3 "$here/bells.py" log "$reason" "$PWD" "$terminal_id" "$session_title")
 [ "$BELL_PAGE" = on ] && python3 "$here/bells.py" ensure
 
 if [ "$BELL_ALERT" = on ]; then
-  # Detached, so it appears at once and does not block the sound.
-  nohup bash -c '
+  # Detached from this script (the subshell exits at once), so it appears at once, does not
+  # block the sound, and is not stopped when acting on the bell stops this script's sound.
+  # Either button stops the bell's sound first.
+  ( nohup bash -c '
     choice=$(osascript - "$1" "$2" <<AS
 on run argv
   if (item 2 of argv) is "" then
@@ -60,8 +62,9 @@ on run argv
 end run
 AS
 )
+    python3 "$3/bells.py" stop "$4"
     [ "$choice" = "Go to session" ] && python3 "$3/bells.py" focus "$2"
-  ' _ "$reason" "$terminal_id" "$here" >/dev/null 2>&1 &
+  ' _ "$reason" "$terminal_id" "$here" "$bell_id" >/dev/null 2>&1 & )
 fi
 
 # Quiet hours ("HH:MM-HH:MM", may cross midnight; empty = none): no chime and no voice.
@@ -80,6 +83,11 @@ in_quiet_hours && exit 0
 prev_volume=$(osascript -e 'output volume of (get volume settings)')
 prev_muted=$(osascript -e 'output muted of (get volume settings)')
 osascript -e "set volume output volume $BELL_VOLUME without output muted"
+# While the sound plays, this file lets an action on the bell (alert button, the page) stop
+# it: bells.py stop ends this script and its sound and puts the volume back.
+playing="$HOME/.claude/bells/playing/$bell_id"
+mkdir -p "${playing%/*}"
+printf 'pid=%s\nvolume=%s\nmuted=%s\n' "$$" "$prev_volume" "$prev_muted" > "$playing"
 
 line="${BELL_NAME:+$BELL_NAME, }I need you now. $reason"
 natural=off
@@ -99,5 +107,6 @@ elif [ "$BELL_VOICE" = on ]; then
   say -v Samantha "$line"
 fi
 
+rm -f "$playing"
 osascript -e "set volume output volume $prev_volume"
 if [ "$prev_muted" = "true" ]; then osascript -e "set volume with output muted"; fi
