@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Bells: the log of every emergency bell Claude rang, and the page that shows it.
 
-  bells.py log <reason> <cwd> <terminal_id> <session_title>   append one bell (called by ring.sh)
+  bells.py log <reason> <cwd> <terminal_id> <session_title>   append one bell, print its id (called by ring.sh)
+  bells.py stop <bell_id>                                      stop that bell's sound and put the volume back
   bells.py focus <terminal_id>                                 bring that Ghostty terminal to the front
   bells.py serve                                               run the bells page on http://localhost:7341
   bells.py ensure                                              start the page in the background if it is not running
@@ -14,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -23,6 +25,8 @@ from pathlib import Path
 
 LOG = Path.home() / ".claude" / "bells" / "bells.jsonl"
 CONFIG = Path.home() / ".claude" / "bells" / "config"
+PLAYING = Path.home() / ".claude" / "bells" / "playing"  # one file per bell whose sound is playing, written by ring.sh
+BELL_ID = re.compile(r"^[0-9a-f]{12}$")
 SETUP = Path(__file__).with_name("setup.sh")
 FLAGS = ("BELL_PAGE", "BELL_ALERT", "BELL_CHIME", "BELL_VOICE", "BELL_NATURAL_VOICE")
 QUIET = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
@@ -43,6 +47,7 @@ def log_bell(reason, cwd, terminal_id, session_title):
     }
     with LOG.open("a") as f:
         f.write(json.dumps(bell) + "\n")
+    return bell_id(bell)
 
 
 def bell_id(bell):
@@ -58,8 +63,35 @@ def read_bells():
     return [json.loads(line) for line in LOG.read_text().splitlines() if line.strip()][::-1]
 
 
+def stop_sound(bell_ids=None):
+    """Stop the sound of the given bells (every playing bell when no ids are given) and put
+    the volume back to what it was before the bell rang."""
+    files = PLAYING.glob("*") if bell_ids is None else (PLAYING / i for i in bell_ids if BELL_ID.match(i))
+    for file in files:
+        try:
+            state = dict(line.split("=", 1) for line in file.read_text().split())
+        except (OSError, ValueError):
+            continue
+        file.unlink(missing_ok=True)
+        pid = state.get("pid", "")
+        if pid.isdigit():
+            # Signal ring.sh first so it exits instead of moving on to its next sound once the
+            # one playing now is killed; then end that sound (afplay, say, the voice render).
+            try:
+                os.kill(int(pid), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            subprocess.run(["pkill", "-TERM", "-P", pid])
+        volume = state.get("volume", "")
+        if volume.isdigit():
+            subprocess.run(["osascript", "-e", f"set volume output volume {volume}"])
+        if state.get("muted") == "true":
+            subprocess.run(["osascript", "-e", "set volume with output muted"])
+
+
 def clear(bell_ids=None):
     """Remove the given bells from the log, or every bell when no ids are given."""
+    stop_sound(bell_ids)
     if bell_ids is None:
         LOG.write_text("")
         return
@@ -270,7 +302,7 @@ function bellItem(b, isNew) {
   body.append(meta); li.append(body);
   const actions = el('div', 'actions');
   const go = el('button', 'go', b.terminal_id ? 'Open session →' : 'No session'); go.disabled = !b.terminal_id;
-  go.onclick = async () => { if (!(await post('/focus/' + b.terminal_id)).ok) { go.textContent = 'Session closed'; go.disabled = true; } };
+  go.onclick = async () => { post('/stop/' + b.id); if (!(await post('/focus/' + b.terminal_id)).ok) { go.textContent = 'Session closed'; go.disabled = true; } };
   const x = el('button', 'dismiss', '×'); x.title = 'Clear'; x.setAttribute('aria-label', 'Clear this bell');
   x.onclick = async () => { li.classList.add('leaving'); await post('/clear/' + b.id); setTimeout(render, 220); };
   actions.append(go, x); li.append(actions);
@@ -360,6 +392,9 @@ class Handler(BaseHTTPRequestHandler):
             changes = {k: str(v) for k, v in json.loads(self.rfile.read(length) or b"{}").items() if k.startswith("BELL_")}
             ok, message = save_settings(changes)
             self.reply(200 if ok else 400, json.dumps({"message": message if isinstance(message, str) else message[0]}), "application/json")
+        elif self.path.startswith("/stop/"):
+            stop_sound([self.path.removeprefix("/stop/")])
+            self.reply(200)
         elif self.path.startswith("/focus/"):
             self.reply(200 if focus(self.path.removeprefix("/focus/")) else 410)
         elif self.path.startswith("/clear/"):
@@ -394,7 +429,9 @@ def ensure_page_running():
 if __name__ == "__main__":
     command = sys.argv[1]
     if command == "log":
-        log_bell(*sys.argv[2:6])
+        print(log_bell(*sys.argv[2:6]))
+    elif command == "stop":
+        stop_sound([sys.argv[2]])
     elif command == "focus":
         sys.exit(0 if focus(sys.argv[2]) else 1)
     elif command == "ensure":
